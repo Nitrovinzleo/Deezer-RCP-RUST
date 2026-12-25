@@ -1,6 +1,6 @@
 [package]
 name = "deezer-discord-rpc-rs"
-version = "1.6.2"
+version = "1.6.3"
 edition = "2021"
 description = "Lightweight native Rust + WebView2 Deezer Discord Rich Presence"
 authors = ["Vinz"]
@@ -21,7 +21,9 @@ windows = { version = "0.58", features = [
     "Win32_Security",
     "Win32_Storage_FileSystem",
     "Win32_System_Com",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Pipes",
+    "Win32_System_ProcessStatus",
     "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_UI_Controls",

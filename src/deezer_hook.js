@@ -654,7 +654,7 @@
       </div>
       <div class="dzrpc-footer">
         <span>Deezer Discord RPC</span>
-        <span>v1.6.2</span>
+        <span>v1.6.3</span>
       </div>
     `;
 

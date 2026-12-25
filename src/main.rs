@@ -3,6 +3,7 @@
 mod autostart;
 mod config;
 mod discord_rpc;
+mod memory;
 mod theme;
 mod thumbar;
 mod tray;
@@ -212,7 +213,7 @@ fn main() {
 
     let webview = WebViewBuilder::with_web_context(&mut web_context)
         .with_additional_browser_args(
-            "--disable-features=msEdgeSmartScreen,Translate,OptimizationHints,MediaRouter --disable-background-networking --js-flags=--max-old-space-size=256",
+            "--disable-gpu --disable-gpu-compositing --disable-extensions --disable-sync --disable-background-networking --disable-component-update --disable-domain-reliability --disable-features=msEdgeSmartScreen,Translate,OptimizationHints,MediaRouter --renderer-process-limit=1 --js-flags=--max-old-space-size=160",
         )
         .with_url(DEEZER_URL)
         .with_user_agent(USER_AGENT)
@@ -239,6 +240,12 @@ fn main() {
     let mut last_activity_data: Option<ActivityData> = None;
     let mut last_palette: Option<ThemePalette> = None;
 
+    // Trim initial React/WebView2 boot spike once Deezer finishes loading
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_secs(12));
+        memory::trim_process_tree();
+    });
+
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
 
@@ -252,6 +259,10 @@ fn main() {
                     *control_flow = ControlFlow::Exit;
                 } else {
                     window.set_visible(false);
+                    std::thread::spawn(|| {
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                        memory::trim_process_tree();
+                    });
                 }
             }
             Event::WindowEvent {
