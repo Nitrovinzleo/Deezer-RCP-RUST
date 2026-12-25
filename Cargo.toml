@@ -1,6 +1,6 @@
 [package]
 name = "deezer-discord-rpc-rs"
-version = "1.6.3"
+version = "1.6.4"
 edition = "2021"
 description = "Lightweight native Rust + WebView2 Deezer Discord Rich Presence"
 authors = ["Vinz"]
