@@ -43,6 +43,8 @@ Toutes les idées produit, la logique `dzPlayer`, les icônes et l'ergonomie vie
 
 ## Fonctionnalités
 
+- **Thème dynamique selon la musique** : extrait automatiquement les couleurs dominantes de la pochette en Rust (WinHTTP + JPEG) avec 3 modes (**Désactivé**, **Subtil**, **Immersif**) et intensité réglable
+- **Panneau Paramètres intégré** : accessible via le bouton engrenage dans Deezer (`Ctrl + ,`) ou depuis le menu Tray (thème dynamique, aperçu live de la palette, statut Discord, démarrage auto, fermeture dans le Tray)
 - **Mise à jour instantanée** sur Discord (`Listening to Deezer`) via `dzPlayer` + `MutationObserver`
 - **Rich Presence complet** : titre, artiste(s), nom & pochette d'album, barre de progression / durée
 - **Liens cliquables** vers le titre, l'artiste et l'album + bouton **"Play on Deezer"** *(visible par les autres utilisateurs, limitation Discord)*

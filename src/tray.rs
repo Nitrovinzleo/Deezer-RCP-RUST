@@ -4,7 +4,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 use crate::config::AppConfig;
 
 const TRAY_ICON_BYTES: &[u8] = include_bytes!("../assets/tray.png");
-pub const APP_VERSION: &str = "1.5.1-rs";
+pub const APP_VERSION: &str = "1.6.0-rs";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PlayerControls {
@@ -18,6 +18,7 @@ pub struct PlayerControls {
 }
 
 pub const ID_SHOW: &str = "show";
+pub const ID_SETTINGS: &str = "settings";
 pub const ID_PREV: &str = "prev";
 pub const ID_PLAY_PAUSE: &str = "play_pause";
 pub const ID_NEXT: &str = "next";
@@ -59,6 +60,7 @@ fn build_menu(cfg: &AppConfig, controls: Option<&PlayerControls>) -> Menu {
     let menu = Menu::new();
 
     let item_show = MenuItem::with_id(ID_SHOW, "Deezer Discord RPC", true, None);
+    let item_settings = MenuItem::with_id(ID_SETTINGS, "Paramètres…", true, None);
     let item_ver = MenuItem::new(format!("Version: {APP_VERSION}"), false, None);
 
     let has_prev = controls.map(|c| c.has_previous).unwrap_or(false);
@@ -130,6 +132,7 @@ fn build_menu(cfg: &AppConfig, controls: Option<&PlayerControls>) -> Menu {
 
     let _ = menu.append_items(&[
         &item_show,
+        &item_settings,
         &item_ver,
         &PredefinedMenuItem::separator(),
         &item_prev,

@@ -12,6 +12,8 @@ pub struct AppConfig {
     pub tooltip_text: String,
     pub dont_close_to_tray: bool,
     pub launch_at_startup: bool,
+    pub dynamic_theme_mode: String,
+    pub theme_intensity: u8,
 }
 
 impl Default for AppConfig {
@@ -24,6 +26,8 @@ impl Default for AppConfig {
             tooltip_text: "app_name".to_string(),
             dont_close_to_tray: false,
             launch_at_startup: true,
+            dynamic_theme_mode: "subtle".to_string(),
+            theme_intensity: 65,
         }
     }
 }

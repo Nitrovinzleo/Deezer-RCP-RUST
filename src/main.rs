@@ -3,12 +3,14 @@
 mod autostart;
 mod config;
 mod discord_rpc;
+mod theme;
 mod thumbar;
 mod tray;
 
 use config::AppConfig;
 use discord_rpc::{ActivityData, DiscordRpc};
 use serde::Deserialize;
+use theme::{ThemePalette, ThemeWorker};
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
@@ -16,7 +18,8 @@ use tao::platform::windows::WindowExtWindows;
 use tao::window::{Icon as WindowIcon, WindowBuilder};
 use tray::{
     AppTray, PlayerControls, ID_DONT_CLOSE_TO_TRAY, ID_LAUNCH_STARTUP, ID_NEXT, ID_PLAY_PAUSE,
-    ID_PREV, ID_QUIT, ID_REPEAT_ALL, ID_REPEAT_OFF, ID_REPEAT_ONE, ID_SHOW, ID_SHUFFLE,
+    ID_PREV, ID_QUIT, ID_REPEAT_ALL, ID_REPEAT_OFF, ID_REPEAT_ONE, ID_SETTINGS, ID_SHOW,
+    ID_SHUFFLE,
     ID_STATUS_APP, ID_STATUS_ARTISTS, ID_STATUS_ARTISTS_TITLE, ID_STATUS_TITLE,
     ID_STATUS_TITLE_ARTISTS, ID_TOOLTIP_APP, ID_TOOLTIP_APP_VER, ID_TOOLTIP_ARTISTS_TITLE,
     ID_TOOLTIP_TITLE_ARTISTS, ID_TOOLTIP_VER,
@@ -45,6 +48,7 @@ pub enum UserEvent {
     MenuAction(String),
     ThumbarClick(u32),
     TaskbarButtonCreated,
+    ThemePaletteReady(ThemePalette),
 }
 
 #[derive(Debug, Deserialize)]
@@ -95,6 +99,16 @@ struct JsControls {
     can_shuffle: bool,
     repeat: u8,
     can_repeat: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct JsConfigPatch {
+    dynamic_theme_mode: Option<String>,
+    theme_intensity: Option<u8>,
+    status_name: Option<String>,
+    dont_close_to_tray: Option<bool>,
+    launch_at_startup: Option<bool>,
 }
 
 fn to_wide(s: &str) -> Vec<u16> {
@@ -173,6 +187,7 @@ fn main() {
     let mut thumbar_ctl = thumbar::Thumbar::new(window.hwnd(), proxy.clone());
     let mut app_tray = AppTray::new(&cfg);
     let rpc = DiscordRpc::start();
+    let theme_worker = ThemeWorker::start(proxy.clone());
 
     // Forward tray & menu events into the tao event loop
     let tray_proxy = proxy.clone();
@@ -219,6 +234,7 @@ fn main() {
 
     let mut last_sent_key = String::new();
     let mut last_activity_data: Option<ActivityData> = None;
+    let mut last_palette: Option<ThemePalette> = None;
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
@@ -258,6 +274,14 @@ fn main() {
             Event::UserEvent(UserEvent::TaskbarButtonCreated) => {
                 thumbar_ctl.on_taskbar_created();
             }
+            Event::UserEvent(UserEvent::ThemePaletteReady(palette)) => {
+                if let Ok(json) = serde_json::to_string(&palette) {
+                    let _ = webview.evaluate_script(&format!(
+                        "window.__deezerRpcApplyPalette?.({json})"
+                    ));
+                }
+                last_palette = Some(palette);
+            }
             Event::UserEvent(UserEvent::ThumbarClick(btn_id)) => {
                 let js = match btn_id {
                     thumbar::BTN_PREV => Some("window.__deezerRpcControl?.('prev')"),
@@ -275,6 +299,16 @@ fn main() {
                         window.set_visible(true);
                         window.set_minimized(false);
                         window.set_focus();
+                    }
+                    ID_SETTINGS => {
+                        window.set_visible(true);
+                        window.set_minimized(false);
+                        window.set_focus();
+                        if let Ok(json) = serde_json::to_string(&cfg) {
+                            let _ = webview.evaluate_script(&format!(
+                                "window.__deezerRpcSyncConfig?.({json}); window.__deezerRpcOpenSettings?.();"
+                            ));
+                        }
                     }
                     ID_PREV => {
                         let _ = webview.evaluate_script("window.__deezerRpcControl?.('prev')");
@@ -354,6 +388,54 @@ fn main() {
             Event::UserEvent(UserEvent::IpcMessage(raw)) => {
                 if let Ok(env) = serde_json::from_str::<IpcEnvelope>(&raw) {
                     match env.msg_type.as_str() {
+                        "ready" => {
+                            if let Ok(json) = serde_json::to_string(&cfg) {
+                                let _ = webview.evaluate_script(&format!(
+                                    "window.__deezerRpcSyncConfig?.({json})"
+                                ));
+                            }
+                            if let Some(ref pal) = last_palette {
+                                if let Ok(json) = serde_json::to_string(pal) {
+                                    let _ = webview.evaluate_script(&format!(
+                                        "window.__deezerRpcApplyPalette?.({json})"
+                                    ));
+                                }
+                            }
+                        }
+                        "update_config" => {
+                            if let Ok(patch) = serde_json::from_value::<JsConfigPatch>(env.payload) {
+                                if let Some(mode) = patch.dynamic_theme_mode {
+                                    cfg.dynamic_theme_mode = mode;
+                                }
+                                if let Some(intensity) = patch.theme_intensity {
+                                    cfg.theme_intensity = intensity.clamp(20, 100);
+                                }
+                                if let Some(status) = patch.status_name {
+                                    cfg.status_name = status;
+                                    if let Some(mut act) = last_activity_data.clone() {
+                                        act.status_name = cfg.status_name.clone();
+                                        last_activity_data = Some(act.clone());
+                                        if act.playing {
+                                            rpc.update(act);
+                                        }
+                                    }
+                                }
+                                if let Some(dont_close) = patch.dont_close_to_tray {
+                                    cfg.dont_close_to_tray = dont_close;
+                                }
+                                if let Some(autostart_val) = patch.launch_at_startup {
+                                    cfg.launch_at_startup = autostart_val;
+                                    autostart::set_enabled(autostart_val);
+                                }
+                                cfg.save();
+                                app_tray.refresh_menu(&cfg, app_tray.current_controls(), true);
+                                if let Ok(json) = serde_json::to_string(&cfg) {
+                                    let _ = webview.evaluate_script(&format!(
+                                        "window.__deezerRpcSyncConfig?.({json})"
+                                    ));
+                                }
+                            }
+                        }
                         "controls" => {
                             if let Ok(ctrl) = serde_json::from_value::<JsControls>(env.payload) {
                                 thumbar_ctl.update(ctrl.playing, ctrl.has_previous, ctrl.has_next);
@@ -400,6 +482,9 @@ fn main() {
                                 };
 
                                 app_tray.update_tooltip(&cfg, &artists, &act.track_name);
+                                if !act.cover_url.is_empty() {
+                                    theme_worker.extract_for_cover(act.cover_url.clone());
+                                }
 
                                 if !act.playing {
                                     last_activity_data = None;
