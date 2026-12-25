@@ -213,7 +213,7 @@ fn main() {
 
     let webview = WebViewBuilder::with_web_context(&mut web_context)
         .with_additional_browser_args(
-            "--disable-extensions --disable-sync --disable-background-networking --disable-component-update --disable-domain-reliability --disable-features=msEdgeSmartScreen,Translate,OptimizationHints,MediaRouter --renderer-process-limit=1 --js-flags=--max-old-space-size=160",
+            "--disable-features=msEdgeSmartScreen,Translate,OptimizationHints,MediaRouter --disable-background-networking",
         )
         .with_url(DEEZER_URL)
         .with_user_agent(USER_AGENT)
