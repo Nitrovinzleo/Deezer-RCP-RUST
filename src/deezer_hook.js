@@ -85,23 +85,22 @@
         --dzrpc-intensity: 0.65;
       }
 
-      /* Ambient overlay (Immersive mode) — above opaque backgrounds with screen blend, zero click interception */
+      /* Ambient overlay (Immersive mode) — pure alpha gradient, zero mix-blend-mode GPU readback */
       #dzrpc-ambient-overlay {
         position: fixed;
         inset: 0;
         pointer-events: none;
         z-index: 9990;
         opacity: 0;
-        transition: opacity 0.7s ease, background 0.8s ease;
+        transition: opacity 0.6s ease;
         background:
-          radial-gradient(ellipse 75% 55% at 15% 10%, rgba(var(--dzrpc-accent-rgb), 0.28), transparent 65%),
-          radial-gradient(ellipse 65% 60% at 88% 85%, rgba(var(--dzrpc-secondary-rgb), 0.32), transparent 70%),
-          radial-gradient(ellipse 90% 45% at 50% 100%, rgba(var(--dzrpc-ambient-rgb), 0.45), transparent 75%);
-        mix-blend-mode: screen;
+          radial-gradient(ellipse 75% 55% at 15% 10%, rgba(var(--dzrpc-accent-rgb), 0.16), transparent 65%),
+          radial-gradient(ellipse 65% 60% at 88% 85%, rgba(var(--dzrpc-secondary-rgb), 0.18), transparent 70%),
+          radial-gradient(ellipse 90% 45% at 50% 100%, rgba(var(--dzrpc-ambient-rgb), 0.24), transparent 75%);
       }
 
       html[data-dzrpc-theme="immersive"] #dzrpc-ambient-overlay {
-        opacity: calc(var(--dzrpc-intensity) * 0.85);
+        opacity: var(--dzrpc-intensity);
       }
 
       /* Subtle & Immersive: Player bar, progress slider, active accents */
@@ -524,10 +523,20 @@
     lastScannedSheetCount = document.styleSheets.length;
   }
 
+  let lastAppliedTokenSignature = '';
+
   function applyPurpleTokenOverrides(mode) {
+    const prevSize = discoveredPurpleVars.size;
     if (document.styleSheets.length !== lastScannedSheetCount) {
       scanDeezerPurpleTokens();
     }
+
+    const [ar, ag, ab] = currentPalette.accentRgb || [162, 56, 255];
+    const sig = `${mode}|${ar},${ag},${ab}|${discoveredPurpleVars.size}`;
+    if (sig === lastAppliedTokenSignature && discoveredPurpleVars.size === prevSize) {
+      return; // Nothing changed — avoid CSSOM invalidation & Blink style recalc
+    }
+    lastAppliedTokenSignature = sig;
 
     let styleEl = document.getElementById('dzrpc-token-overrides');
     if (!styleEl) {
@@ -537,11 +546,10 @@
     }
 
     if (mode === 'off' || discoveredPurpleVars.size === 0) {
-      styleEl.textContent = '';
+      if (styleEl.textContent !== '') styleEl.textContent = '';
       return;
     }
 
-    const [ar, ag, ab] = currentPalette.accentRgb || [162, 56, 255];
     const [h, s] = rgbToHslJs(ar, ag, ab);
     const lines = [];
     discoveredPurpleVars.forEach(({ lum, alpha }, varName) => {
@@ -554,18 +562,26 @@
     styleEl.textContent = `:root, body, [data-theme], #dzr-app {\n${lines.join('\n')}\n}`;
   }
 
+  let lastAppliedThemeSignature = '';
+
   function applyThemeToDom() {
     ensureStyles();
-    const root = document.documentElement;
     const mode = currentConfig.dynamic_theme_mode || 'subtle';
-    const intensity = Math.max(20, Math.min(100, Number(currentConfig.theme_intensity || 65))) / 100;
+    const intensityNum = Math.max(20, Math.min(100, Number(currentConfig.theme_intensity || 65)));
+    const themeSig = `${mode}|${intensityNum}|${currentPalette.accentHex}|${currentPalette.ambientHex}|${currentPalette.secondaryHex}`;
 
-    root.setAttribute('data-dzrpc-theme', mode);
-    root.style.setProperty('--dzrpc-accent', currentPalette.accentHex || '#a238ff');
-    root.style.setProperty('--dzrpc-accent-rgb', (currentPalette.accentRgb || [162, 56, 255]).join(', '));
-    root.style.setProperty('--dzrpc-ambient-rgb', (currentPalette.ambientRgb || [45, 22, 74]).join(', '));
-    root.style.setProperty('--dzrpc-secondary-rgb', (currentPalette.secondaryRgb || [94, 43, 140]).join(', '));
-    root.style.setProperty('--dzrpc-intensity', intensity.toFixed(2));
+    if (themeSig !== lastAppliedThemeSignature) {
+      lastAppliedThemeSignature = themeSig;
+      const root = document.documentElement;
+      const intensity = intensityNum / 100;
+
+      root.setAttribute('data-dzrpc-theme', mode);
+      root.style.setProperty('--dzrpc-accent', currentPalette.accentHex || '#a238ff');
+      root.style.setProperty('--dzrpc-accent-rgb', (currentPalette.accentRgb || [162, 56, 255]).join(', '));
+      root.style.setProperty('--dzrpc-ambient-rgb', (currentPalette.ambientRgb || [45, 22, 74]).join(', '));
+      root.style.setProperty('--dzrpc-secondary-rgb', (currentPalette.secondaryRgb || [94, 43, 140]).join(', '));
+      root.style.setProperty('--dzrpc-intensity', intensity.toFixed(2));
+    }
 
     applyPurpleTokenOverrides(mode);
 
@@ -638,7 +654,7 @@
       </div>
       <div class="dzrpc-footer">
         <span>Deezer Discord RPC</span>
-        <span>v1.6.1</span>
+        <span>v1.6.2</span>
       </div>
     `;
 
@@ -845,6 +861,8 @@
 
   let debounceTimer = null;
   let pendingTimeChanged = false;
+  let lastActivitySig = '';
+  let lastControlsSig = '';
 
   function pushActivity(timeChanged) {
     if (timeChanged) pendingTimeChanged = true;
@@ -853,18 +871,22 @@
       const tc = pendingTimeChanged;
       pendingTimeChanged = false;
       const data = collectActivity();
-      if (data) {
-        data.timeChanged = tc;
-        postToRust('activity', data);
-      }
+      if (!data) return;
+      const sig = `${data.playing}|${data.trackId}|${data.trackName}|${data.songTime}|${data.coverUrl}`;
+      if (!tc && sig === lastActivitySig) return;
+      lastActivitySig = sig;
+      data.timeChanged = tc;
+      postToRust('activity', data);
     }, 300);
   }
 
   function pushPlayerControls() {
     const controls = collectPlayerControls();
-    if (controls) {
-      postToRust('controls', controls);
-    }
+    if (!controls) return;
+    const sig = `${controls.playing}|${controls.hasPrevious}|${controls.hasNext}|${controls.shuffle}|${controls.canShuffle}|${controls.repeat}|${controls.canRepeat}`;
+    if (sig === lastControlsSig) return;
+    lastControlsSig = sig;
+    postToRust('controls', controls);
   }
 
   function createSettingsButton(floating) {
@@ -957,7 +979,7 @@
     pushActivity(false);
   }
 
-  // Poll every 1.5s (keeps Discord synced even when Deezer re-renders DOM and detaches MutationObservers)
+  // Lightweight fallback poll every 3s (MutationObservers handle instant updates; caches avoid redundant IPC/CSS work)
   setInterval(() => {
     if (!location.hostname.endsWith('deezer.com')) return;
     tryHookPlayer();
@@ -965,5 +987,5 @@
       pushActivity(false);
       pushPlayerControls();
     }
-  }, 1500);
+  }, 3000);
 })();

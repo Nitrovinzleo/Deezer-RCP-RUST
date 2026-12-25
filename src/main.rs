@@ -33,7 +33,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
 };
-use wry::{WebContext, WebViewBuilder};
+use wry::{WebContext, WebViewBuilder, WebViewBuilderExtWindows};
 
 const WINDOW_TITLE: &str = "Deezer Discord RPC";
 const DEEZER_URL: &str = "https://account.deezer.com/login/";
@@ -211,6 +211,9 @@ fn main() {
     let ipc_proxy = proxy.clone();
 
     let webview = WebViewBuilder::with_web_context(&mut web_context)
+        .with_additional_browser_args(
+            "--disable-features=msEdgeSmartScreen,Translate,OptimizationHints,MediaRouter --disable-background-networking --js-flags=--max-old-space-size=256",
+        )
         .with_url(DEEZER_URL)
         .with_user_agent(USER_AGENT)
         .with_initialization_script(DEEZER_HOOK_JS)
