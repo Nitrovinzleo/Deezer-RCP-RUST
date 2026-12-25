@@ -654,7 +654,7 @@
       </div>
       <div class="dzrpc-footer">
         <span>Deezer Discord RPC</span>
-        <span>v1.6.5</span>
+        <span>v1.6.6</span>
       </div>
     `;
 
@@ -941,8 +941,8 @@
   let hooked = false;
   function tryHookPlayer() {
     if (!location.hostname.endsWith('deezer.com')) return;
-    applyThemeToDom();
-    injectNavAndSettingsButton();
+    try { applyThemeToDom(); } catch (_) {}
+    try { injectNavAndSettingsButton(); } catch (_) {}
     if (hooked) return;
     const titleEl = document.querySelector('[data-testid="item_title"]');
     if (!titleEl) return;

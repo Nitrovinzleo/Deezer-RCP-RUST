@@ -5,6 +5,13 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+fn rpc_log(msg: &str) {
+    let path = crate::config::AppConfig::data_dir().join("rpc.log");
+    if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = writeln!(f, "[{}] {msg}", now_ms());
+    }
+}
+
 const CLIENT_ID: &str = "1258131430928547880";
 const RECONNECT_INTERVAL: Duration = Duration::from_secs(5);
 const RATE_CAPACITY: usize = 4;
@@ -70,11 +77,21 @@ impl IpcPipe {
                     "v": 1,
                     "client_id": CLIENT_ID
                 });
-                if pipe.send_frame(0, &handshake).is_ok() && pipe.read_frame().is_ok() {
-                    return Some(pipe);
+                match pipe.send_frame(0, &handshake).and_then(|_| pipe.read_frame()) {
+                    Ok((op, val)) if op == 1 => {
+                        rpc_log(&format!("Connected on {path}: {val}"));
+                        return Some(pipe);
+                    }
+                    Ok((op, val)) => {
+                        rpc_log(&format!("Handshake non-frame on {path} (op={op}): {val}"));
+                    }
+                    Err(e) => {
+                        rpc_log(&format!("Handshake error on {path}: {e}"));
+                    }
                 }
             }
         }
+        rpc_log("No Discord IPC pipe available");
         None
     }
 
@@ -132,11 +149,20 @@ fn build_set_activity_payload(data: &ActivityData, nonce: u64) -> Value {
         _ => None,
     };
 
-    let track_title = if data.track_title.chars().count() == 1 {
-        format!("{} ", data.track_title)
-    } else {
-        data.track_title.clone()
+    let pad_min2 = |s: &str| -> String {
+        let trimmed = s.trim();
+        if trimmed.is_empty() {
+            "Deezer".to_string()
+        } else if trimmed.chars().count() == 1 {
+            format!("{trimmed} ")
+        } else {
+            trimmed.to_string()
+        }
     };
+
+    let track_title = pad_min2(&data.track_title);
+    let track_artists = pad_min2(&data.track_artists);
+    let album_title = pad_min2(&data.album_title);
 
     let (name, status_display_type) = match data.status_name.as_str() {
         "song_title" => ("Deezer".to_string(), 2u8),
@@ -161,7 +187,7 @@ fn build_set_activity_payload(data: &ActivityData, nonce: u64) -> Value {
 
     let mut assets = json!({
         "large_image": data.album_cover,
-        "large_text": data.album_title
+        "large_text": album_title
     });
     if let Some(ref album_id) = data.album_id {
         if !album_id.is_empty() && album_id != "0" {
@@ -174,7 +200,7 @@ fn build_set_activity_payload(data: &ActivityData, nonce: u64) -> Value {
         "name": name,
         "status_display_type": status_display_type,
         "details": track_title,
-        "state": data.track_artists,
+        "state": track_artists,
         "timestamps": timestamps,
         "assets": assets,
         "instance": false
@@ -273,11 +299,23 @@ fn run_loop(rx: Receiver<RpcCommand>) {
                     None => build_clear_payload(nonce),
                 };
                 match p.send_frame(1, &payload).and_then(|_| p.read_frame()) {
-                    Ok(_) => {
-                        rate_tokens -= 1;
-                        pending_send = false;
+                    Ok((op, resp)) => {
+                        if resp.get("evt").and_then(|v| v.as_str()) == Some("ERROR") || op == 2 {
+                            rpc_log(&format!("SET_ACTIVITY error (op={op}): {resp} | payload={payload}"));
+                            if op == 2 {
+                                pipe = None;
+                                last_connect_attempt = Instant::now();
+                            } else {
+                                pending_send = false;
+                            }
+                        } else {
+                            rpc_log(&format!("SET_ACTIVITY ok: playing={}", last_activity.as_ref().map(|a| a.playing).unwrap_or(false)));
+                            rate_tokens -= 1;
+                            pending_send = false;
+                        }
                     }
-                    Err(_) => {
+                    Err(e) => {
+                        rpc_log(&format!("SET_ACTIVITY IO error: {e}"));
                         // Pipe broke (Discord restarted/closed)
                         pipe = None;
                         last_connect_attempt = Instant::now();
