@@ -61,7 +61,10 @@
     status_name: 'app_name',
     dont_close_to_tray: false,
     launch_at_startup: true,
+    discord_username: '',
   };
+
+  let discordAccounts = [];
 
   let currentPalette = {
     accentRgb: [162, 56, 255],
@@ -630,13 +633,16 @@
         </div>
 
         <div class="dzrpc-group">
-          <p class="dzrpc-group-title">Statut Discord</p>
+          <p class="dzrpc-group-title">Discord</p>
+          <select id="dzrpc-account-select" class="dzrpc-select" aria-label="Compte Discord cible">
+            <option value="">Compte : Auto (premier détecté)</option>
+          </select>
           <select id="dzrpc-status-select" class="dzrpc-select" aria-label="Nom affiché dans Discord">
-            <option value="app_name">Deezer</option>
-            <option value="song_title">Titre du morceau</option>
-            <option value="artists_song">Artistes</option>
-            <option value="artists_and_title">Artistes - Titre</option>
-            <option value="title_and_artists">Titre - Artistes</option>
+            <option value="app_name">Statut : Deezer</option>
+            <option value="song_title">Statut : Titre du morceau</option>
+            <option value="artists_song">Statut : Artistes</option>
+            <option value="artists_and_title">Statut : Artistes - Titre</option>
+            <option value="title_and_artists">Statut : Titre - Artistes</option>
           </select>
         </div>
 
@@ -654,7 +660,7 @@
       </div>
       <div class="dzrpc-footer">
         <span>Deezer Discord RPC</span>
-        <span>v1.6.6</span>
+        <span>v1.6.7</span>
       </div>
     `;
 
@@ -680,6 +686,12 @@
     });
     range.addEventListener('change', () => {
       postToRust('update_config', { themeIntensity: Number(range.value) });
+    });
+
+    const accountSel = drawer.querySelector('#dzrpc-account-select');
+    accountSel.addEventListener('change', () => {
+      currentConfig.discord_username = accountSel.value;
+      postToRust('update_config', { discordUsername: accountSel.value });
     });
 
     const statusSel = drawer.querySelector('#dzrpc-status-select');
@@ -723,6 +735,25 @@
     }
     if (valEl) valEl.textContent = `${intensity}%`;
 
+    const accountSel = drawer.querySelector('#dzrpc-account-select');
+    if (accountSel) {
+      const target = currentConfig.discord_username || '';
+      const opts = ['<option value="">Compte : Auto (premier détecté)</option>'];
+      let targetInList = target === '';
+      for (const acc of discordAccounts) {
+        if (acc.username.toLowerCase() === target.toLowerCase()) targetInList = true;
+        const label = acc.globalName && acc.globalName !== acc.username
+          ? `${acc.globalName} (@${acc.username})`
+          : `@${acc.username}`;
+        opts.push(`<option value="${acc.username}">Compte : ${label}</option>`);
+      }
+      if (!targetInList) {
+        opts.push(`<option value="${target}">Compte : @${target} (hors ligne)</option>`);
+      }
+      accountSel.innerHTML = opts.join('');
+      accountSel.value = target;
+    }
+
     const statusSel = drawer.querySelector('#dzrpc-status-select');
     if (statusSel) statusSel.value = currentConfig.status_name || 'app_name';
 
@@ -735,6 +766,7 @@
 
   function openSettingsDrawer() {
     ensureDrawerDom();
+    postToRust('refresh_accounts', {});
     syncDrawerUi();
     document.getElementById('dzrpc-drawer-backdrop')?.classList.add('open');
     document.getElementById('dzrpc-drawer')?.classList.add('open');
@@ -755,6 +787,11 @@
     if (!pal || typeof pal !== 'object') return;
     currentPalette = Object.assign({}, currentPalette, pal);
     applyThemeToDom();
+  };
+  window.__deezerRpcSyncAccounts = function (accs) {
+    if (!Array.isArray(accs)) return;
+    discordAccounts = accs;
+    syncDrawerUi();
   };
 
   window.addEventListener('keydown', (e) => {

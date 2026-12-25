@@ -1,9 +1,18 @@
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tao::event_loop::EventLoopProxy;
+
+use crate::UserEvent;
+
+const CLIENT_ID: &str = "1258131430928547880";
+const RECONNECT_INTERVAL: Duration = Duration::from_secs(5);
+const RATE_CAPACITY: usize = 4;
+const RATE_REFILL_MS: u128 = 5000;
 
 fn rpc_log(msg: &str) {
     let path = crate::config::AppConfig::data_dir().join("rpc.log");
@@ -12,10 +21,13 @@ fn rpc_log(msg: &str) {
     }
 }
 
-const CLIENT_ID: &str = "1258131430928547880";
-const RECONNECT_INTERVAL: Duration = Duration::from_secs(5);
-const RATE_CAPACITY: usize = 4;
-const RATE_REFILL_MS: u128 = 5000;
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DiscordAccount {
+    pub username: String,
+    pub global_name: String,
+    pub pipe_index: u8,
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActivityData {
@@ -36,6 +48,8 @@ pub struct ActivityData {
 pub enum RpcCommand {
     Update(ActivityData),
     Clear,
+    SetTargetUser(String),
+    RefreshAccounts,
     Shutdown,
 }
 
@@ -44,9 +58,9 @@ pub struct DiscordRpc {
 }
 
 impl DiscordRpc {
-    pub fn start() -> Self {
+    pub fn start(target_username: String, proxy: EventLoopProxy<UserEvent>) -> Self {
         let (tx, rx) = mpsc::channel();
-        thread::spawn(move || run_loop(rx));
+        thread::spawn(move || run_loop(rx, target_username, proxy));
         Self { tx }
     }
 
@@ -58,6 +72,14 @@ impl DiscordRpc {
         let _ = self.tx.send(RpcCommand::Clear);
     }
 
+    pub fn set_target_user(&self, username: String) {
+        let _ = self.tx.send(RpcCommand::SetTargetUser(username));
+    }
+
+    pub fn refresh_accounts(&self) {
+        let _ = self.tx.send(RpcCommand::RefreshAccounts);
+    }
+
     pub fn shutdown(&self) {
         let _ = self.tx.send(RpcCommand::Shutdown);
     }
@@ -65,34 +87,79 @@ impl DiscordRpc {
 
 struct IpcPipe {
     file: File,
+    username: String,
 }
 
 impl IpcPipe {
-    fn connect() -> Option<Self> {
-        for i in 0..10 {
-            let path = format!(r"\\.\pipe\discord-ipc-{i}");
-            if let Ok(file) = OpenOptions::new().read(true).write(true).open(&path) {
-                let mut pipe = Self { file };
-                let handshake = json!({
-                    "v": 1,
-                    "client_id": CLIENT_ID
-                });
-                match pipe.send_frame(0, &handshake).and_then(|_| pipe.read_frame()) {
-                    Ok((op, val)) if op == 1 => {
-                        rpc_log(&format!("Connected on {path}: {val}"));
-                        return Some(pipe);
-                    }
-                    Ok((op, val)) => {
-                        rpc_log(&format!("Handshake non-frame on {path} (op={op}): {val}"));
-                    }
-                    Err(e) => {
-                        rpc_log(&format!("Handshake error on {path}: {e}"));
-                    }
+    fn open_pipe(i: u8) -> Option<(Self, DiscordAccount)> {
+        let path = format!(r"\\.\pipe\discord-ipc-{i}");
+        let file = OpenOptions::new().read(true).write(true).open(&path).ok()?;
+        let mut pipe = Self {
+            file,
+            username: String::new(),
+        };
+        let handshake = json!({
+            "v": 1,
+            "client_id": CLIENT_ID
+        });
+        match pipe.send_frame(0, &handshake).and_then(|_| pipe.read_frame()) {
+            Ok((op, val)) if op == 1 => {
+                let user = val.get("data").and_then(|d| d.get("user"));
+                let username = user
+                    .and_then(|u| u.get("username"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string();
+                let global_name = user
+                    .and_then(|u| u.get("global_name"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or(&username)
+                    .to_string();
+                pipe.username = username.clone();
+                let acc = DiscordAccount {
+                    username,
+                    global_name,
+                    pipe_index: i,
+                };
+                Some((pipe, acc))
+            }
+            _ => None,
+        }
+    }
+
+    /// Scans all discord-ipc-0..9 pipes, returns all discovered accounts and keeps
+    /// open the pipe matching `target_username` (or the first available if empty).
+    fn connect_and_discover(target_username: &str) -> (Option<Self>, Vec<DiscordAccount>) {
+        let mut accounts = Vec::new();
+        let mut chosen: Option<Self> = None;
+
+        for i in 0..10u8 {
+            if let Some((pipe, acc)) = Self::open_pipe(i) {
+                let is_match = if target_username.is_empty() {
+                    chosen.is_none()
+                } else {
+                    acc.username.eq_ignore_ascii_case(target_username)
+                };
+                accounts.push(acc);
+                if is_match && chosen.is_none() {
+                    rpc_log(&format!(
+                        "Selected discord-ipc-{i} (@{}) [target='{target_username}']",
+                        pipe.username
+                    ));
+                    chosen = Some(pipe);
                 }
+                // Non-chosen pipes are dropped immediately, cleanly closing the probe handle
             }
         }
-        rpc_log("No Discord IPC pipe available");
-        None
+
+        if chosen.is_none() {
+            rpc_log(&format!(
+                "No matching Discord IPC pipe found for target='{target_username}' (found {} accounts)",
+                accounts.len()
+            ));
+        }
+
+        (chosen, accounts)
     }
 
     fn send_frame(&mut self, opcode: u32, payload: &Value) -> std::io::Result<()> {
@@ -243,8 +310,14 @@ fn build_clear_payload(nonce: u64) -> Value {
     })
 }
 
-fn run_loop(rx: Receiver<RpcCommand>) {
-    let mut pipe: Option<IpcPipe> = IpcPipe::connect();
+fn run_loop(
+    rx: Receiver<RpcCommand>,
+    mut target_username: String,
+    proxy: EventLoopProxy<UserEvent>,
+) {
+    let (mut pipe, accounts) = IpcPipe::connect_and_discover(&target_username);
+    let _ = proxy.send_event(UserEvent::DiscordAccountsUpdated(accounts));
+
     let mut last_connect_attempt = Instant::now();
     let mut last_activity: Option<ActivityData> = None;
     let mut pending_send = false;
@@ -263,6 +336,33 @@ fn run_loop(rx: Receiver<RpcCommand>) {
                 last_activity = None;
                 pending_send = true;
             }
+            Ok(RpcCommand::SetTargetUser(new_user)) => {
+                if !new_user.eq_ignore_ascii_case(&target_username) {
+                    // Clear activity on previous account before switching
+                    if let Some(ref mut p) = pipe {
+                        nonce += 1;
+                        let _ = p.send_frame(1, &build_clear_payload(nonce));
+                    }
+                    pipe = None;
+                    target_username = new_user;
+                    let (new_pipe, accs) = IpcPipe::connect_and_discover(&target_username);
+                    pipe = new_pipe;
+                    let _ = proxy.send_event(UserEvent::DiscordAccountsUpdated(accs));
+                    last_connect_attempt = Instant::now();
+                    if pipe.is_some() && last_activity.is_some() {
+                        pending_send = true;
+                    }
+                }
+            }
+            Ok(RpcCommand::RefreshAccounts) => {
+                let mut accs = Vec::new();
+                for i in 0..10u8 {
+                    if let Some((_p, acc)) = IpcPipe::open_pipe(i) {
+                        accs.push(acc);
+                    }
+                }
+                let _ = proxy.send_event(UserEvent::DiscordAccountsUpdated(accs));
+            }
             Ok(RpcCommand::Shutdown) => {
                 if let Some(ref mut p) = pipe {
                     nonce += 1;
@@ -277,7 +377,9 @@ fn run_loop(rx: Receiver<RpcCommand>) {
         // Reconnect if disconnected
         if pipe.is_none() && last_connect_attempt.elapsed() >= RECONNECT_INTERVAL {
             last_connect_attempt = Instant::now();
-            pipe = IpcPipe::connect();
+            let (new_pipe, accs) = IpcPipe::connect_and_discover(&target_username);
+            pipe = new_pipe;
+            let _ = proxy.send_event(UserEvent::DiscordAccountsUpdated(accs));
             if pipe.is_some() && last_activity.is_some() {
                 pending_send = true;
             }
@@ -301,7 +403,10 @@ fn run_loop(rx: Receiver<RpcCommand>) {
                 match p.send_frame(1, &payload).and_then(|_| p.read_frame()) {
                     Ok((op, resp)) => {
                         if resp.get("evt").and_then(|v| v.as_str()) == Some("ERROR") || op == 2 {
-                            rpc_log(&format!("SET_ACTIVITY error (op={op}): {resp} | payload={payload}"));
+                            rpc_log(&format!(
+                                "SET_ACTIVITY error on @{} (op={op}): {resp}",
+                                p.username
+                            ));
                             if op == 2 {
                                 pipe = None;
                                 last_connect_attempt = Instant::now();
@@ -309,14 +414,17 @@ fn run_loop(rx: Receiver<RpcCommand>) {
                                 pending_send = false;
                             }
                         } else {
-                            rpc_log(&format!("SET_ACTIVITY ok: playing={}", last_activity.as_ref().map(|a| a.playing).unwrap_or(false)));
+                            rpc_log(&format!(
+                                "SET_ACTIVITY ok on @{}: playing={}",
+                                p.username,
+                                last_activity.as_ref().map(|a| a.playing).unwrap_or(false)
+                            ));
                             rate_tokens -= 1;
                             pending_send = false;
                         }
                     }
                     Err(e) => {
-                        rpc_log(&format!("SET_ACTIVITY IO error: {e}"));
-                        // Pipe broke (Discord restarted/closed)
+                        rpc_log(&format!("SET_ACTIVITY IO error on @{}: {e}", p.username));
                         pipe = None;
                         last_connect_attempt = Instant::now();
                     }

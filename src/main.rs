@@ -9,7 +9,7 @@ mod thumbar;
 mod tray;
 
 use config::AppConfig;
-use discord_rpc::{ActivityData, DiscordRpc};
+use discord_rpc::{ActivityData, DiscordAccount, DiscordRpc};
 use serde::Deserialize;
 use theme::{ThemePalette, ThemeWorker};
 use tao::dpi::LogicalSize;
@@ -50,6 +50,7 @@ pub enum UserEvent {
     ThumbarClick(u32),
     TaskbarButtonCreated,
     ThemePaletteReady(ThemePalette),
+    DiscordAccountsUpdated(Vec<DiscordAccount>),
 }
 
 #[derive(Debug, Deserialize)]
@@ -110,6 +111,7 @@ struct JsConfigPatch {
     status_name: Option<String>,
     dont_close_to_tray: Option<bool>,
     launch_at_startup: Option<bool>,
+    discord_username: Option<String>,
 }
 
 fn to_wide(s: &str) -> Vec<u16> {
@@ -187,7 +189,7 @@ fn main() {
 
     let mut thumbar_ctl = thumbar::Thumbar::new(window.hwnd(), proxy.clone());
     let mut app_tray = AppTray::new(&cfg);
-    let rpc = DiscordRpc::start();
+    let rpc = DiscordRpc::start(cfg.discord_username.clone(), proxy.clone());
     let theme_worker = ThemeWorker::start(proxy.clone());
 
     // Forward tray & menu events into the tao event loop
@@ -239,6 +241,7 @@ fn main() {
     let mut last_sent_key = String::new();
     let mut last_activity_data: Option<ActivityData> = None;
     let mut last_palette: Option<ThemePalette> = None;
+    let mut discord_accounts: Vec<DiscordAccount> = Vec::new();
 
     // Trim initial React/WebView2 boot spike once Deezer finishes loading
     std::thread::spawn(|| {
@@ -296,6 +299,14 @@ fn main() {
                 }
                 last_palette = Some(palette);
             }
+            Event::UserEvent(UserEvent::DiscordAccountsUpdated(accounts)) => {
+                if let Ok(json) = serde_json::to_string(&accounts) {
+                    let _ = webview.evaluate_script(&format!(
+                        "window.__deezerRpcSyncAccounts?.({json})"
+                    ));
+                }
+                discord_accounts = accounts;
+            }
             Event::UserEvent(UserEvent::ThumbarClick(btn_id)) => {
                 let js = match btn_id {
                     thumbar::BTN_PREV => Some("window.__deezerRpcControl?.('prev')"),
@@ -318,6 +329,7 @@ fn main() {
                         window.set_visible(true);
                         window.set_minimized(false);
                         window.set_focus();
+                        rpc.refresh_accounts();
                         if let Ok(json) = serde_json::to_string(&cfg) {
                             let _ = webview.evaluate_script(&format!(
                                 "window.__deezerRpcSyncConfig?.({json}); window.__deezerRpcOpenSettings?.();"
@@ -408,6 +420,11 @@ fn main() {
                                     "window.__deezerRpcSyncConfig?.({json})"
                                 ));
                             }
+                            if let Ok(json) = serde_json::to_string(&discord_accounts) {
+                                let _ = webview.evaluate_script(&format!(
+                                    "window.__deezerRpcSyncAccounts?.({json})"
+                                ));
+                            }
                             if let Some(ref pal) = last_palette {
                                 if let Ok(json) = serde_json::to_string(pal) {
                                     let _ = webview.evaluate_script(&format!(
@@ -415,6 +432,9 @@ fn main() {
                                     ));
                                 }
                             }
+                        }
+                        "refresh_accounts" => {
+                            rpc.refresh_accounts();
                         }
                         "update_config" => {
                             if let Ok(patch) = serde_json::from_value::<JsConfigPatch>(env.payload) {
@@ -440,6 +460,10 @@ fn main() {
                                 if let Some(autostart_val) = patch.launch_at_startup {
                                     cfg.launch_at_startup = autostart_val;
                                     autostart::set_enabled(autostart_val);
+                                }
+                                if let Some(discord_user) = patch.discord_username {
+                                    cfg.discord_username = discord_user.clone();
+                                    rpc.set_target_user(discord_user);
                                 }
                                 cfg.save();
                                 app_tray.refresh_menu(&cfg, app_tray.current_controls(), true);

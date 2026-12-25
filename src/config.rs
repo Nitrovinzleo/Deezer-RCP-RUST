@@ -14,6 +14,7 @@ pub struct AppConfig {
     pub launch_at_startup: bool,
     pub dynamic_theme_mode: String,
     pub theme_intensity: u8,
+    pub discord_username: String,
 }
 
 impl Default for AppConfig {
@@ -28,6 +29,7 @@ impl Default for AppConfig {
             launch_at_startup: true,
             dynamic_theme_mode: "subtle".to_string(),
             theme_intensity: 65,
+            discord_username: String::new(),
         }
     }
 }
