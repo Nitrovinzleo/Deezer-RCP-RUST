@@ -339,7 +339,7 @@ dependencies = [
 
 [[package]]
 name = "deezer-discord-rpc-rs"
-version = "1.6.0"
+version = "1.6.1"
 dependencies = [
  "image",
  "serde",

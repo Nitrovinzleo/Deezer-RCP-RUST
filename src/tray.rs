@@ -4,7 +4,7 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 use crate::config::AppConfig;
 
 const TRAY_ICON_BYTES: &[u8] = include_bytes!("../assets/tray.png");
-pub const APP_VERSION: &str = "1.6.0-rs";
+pub const APP_VERSION: &str = "1.6.1-rs";
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct PlayerControls {

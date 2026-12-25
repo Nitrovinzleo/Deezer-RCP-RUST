@@ -85,23 +85,23 @@
         --dzrpc-intensity: 0.65;
       }
 
-      /* Ambient overlay (Immersive mode) */
+      /* Ambient overlay (Immersive mode) — above opaque backgrounds with screen blend, zero click interception */
       #dzrpc-ambient-overlay {
         position: fixed;
         inset: 0;
         pointer-events: none;
-        z-index: 1;
+        z-index: 9990;
         opacity: 0;
         transition: opacity 0.7s ease, background 0.8s ease;
         background:
-          radial-gradient(ellipse 75% 55% at 15% 10%, rgba(var(--dzrpc-accent-rgb), 0.32), transparent 65%),
-          radial-gradient(ellipse 65% 60% at 88% 85%, rgba(var(--dzrpc-secondary-rgb), 0.36), transparent 70%),
-          radial-gradient(ellipse 90% 45% at 50% 100%, rgba(var(--dzrpc-ambient-rgb), 0.55), transparent 75%);
+          radial-gradient(ellipse 75% 55% at 15% 10%, rgba(var(--dzrpc-accent-rgb), 0.28), transparent 65%),
+          radial-gradient(ellipse 65% 60% at 88% 85%, rgba(var(--dzrpc-secondary-rgb), 0.32), transparent 70%),
+          radial-gradient(ellipse 90% 45% at 50% 100%, rgba(var(--dzrpc-ambient-rgb), 0.45), transparent 75%);
         mix-blend-mode: screen;
       }
 
       html[data-dzrpc-theme="immersive"] #dzrpc-ambient-overlay {
-        opacity: calc(var(--dzrpc-intensity) * 0.72);
+        opacity: calc(var(--dzrpc-intensity) * 0.85);
       }
 
       /* Subtle & Immersive: Player bar, progress slider, active accents */
@@ -123,8 +123,26 @@
       html[data-dzrpc-theme="subtle"] [data-testid="miniplayer_container"] .slider-track-active,
       html[data-dzrpc-theme="immersive"] [data-testid="miniplayer_container"] .slider-track-active,
       html[data-dzrpc-theme="subtle"] [data-testid="miniplayer_container"] .slider-track-input::-webkit-slider-thumb,
-      html[data-dzrpc-theme="immersive"] [data-dzrpc-theme="immersive"] .slider-track-active {
+      html[data-dzrpc-theme="immersive"] [data-testid="miniplayer_container"] .slider-track-input::-webkit-slider-thumb {
         background-color: var(--dzrpc-accent) !important;
+      }
+
+      /* Catch-all for hardcoded Deezer purple SVG fills/strokes */
+      html[data-dzrpc-theme="subtle"] svg [fill="#A238FF"],
+      html[data-dzrpc-theme="subtle"] svg [fill="#a238ff"],
+      html[data-dzrpc-theme="subtle"] svg [fill="#AD47FF"],
+      html[data-dzrpc-theme="subtle"] svg [fill="#ad47ff"],
+      html[data-dzrpc-theme="immersive"] svg [fill="#A238FF"],
+      html[data-dzrpc-theme="immersive"] svg [fill="#a238ff"],
+      html[data-dzrpc-theme="immersive"] svg [fill="#AD47FF"],
+      html[data-dzrpc-theme="immersive"] svg [fill="#ad47ff"] {
+        fill: var(--dzrpc-accent) !important;
+      }
+      html[data-dzrpc-theme="subtle"] svg [stroke="#A238FF"],
+      html[data-dzrpc-theme="subtle"] svg [stroke="#a238ff"],
+      html[data-dzrpc-theme="immersive"] svg [stroke="#A238FF"],
+      html[data-dzrpc-theme="immersive"] svg [stroke="#a238ff"] {
+        stroke: var(--dzrpc-accent) !important;
       }
 
       html[data-dzrpc-theme="subtle"] [data-testid="miniplayer_container"] [role="slider"],
@@ -149,24 +167,24 @@
         border-radius: 6px;
       }
 
-      /* Gear button */
+      /* Gear button — blends into Deezer native icon buttons */
       #dzrpc-settings-btn {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        border: 1px solid rgba(var(--dzrpc-accent-rgb), 0.35);
-        background: rgba(24, 24, 30, 0.85);
-        color: #f4f4f6;
+        width: 36px;
+        height: 36px;
+        border-radius: 9999px;
+        border: none;
+        background: transparent;
+        color: #c7c7d1;
         cursor: pointer;
-        transition: transform 0.2s ease, border-color 0.3s ease, background 0.2s ease;
+        transition: background 0.15s ease, color 0.15s ease;
         flex-shrink: 0;
       }
       #dzrpc-settings-btn:hover {
-        background: rgba(var(--dzrpc-accent-rgb), 0.22);
-        border-color: var(--dzrpc-accent);
+        background: rgba(255, 255, 255, 0.1);
+        color: #ffffff;
       }
       #dzrpc-settings-btn:focus-visible {
         outline: 2px solid var(--dzrpc-accent);
@@ -177,19 +195,18 @@
         top: 12px;
         right: 16px;
         z-index: 99990;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+        background: rgba(18, 18, 22, 0.85);
       }
 
-      /* Settings Drawer Backdrop & Panel */
+      /* Settings Drawer — Deezer Tempo native aesthetic */
       #dzrpc-drawer-backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.55);
-        backdrop-filter: blur(6px);
+        background: rgba(0, 0, 0, 0.6);
         z-index: 99998;
         opacity: 0;
         pointer-events: none;
-        transition: opacity 0.22s ease;
+        transition: opacity 0.2s ease;
       }
       #dzrpc-drawer-backdrop.open {
         opacity: 1;
@@ -201,16 +218,15 @@
         top: 0;
         right: 0;
         bottom: 0;
-        width: 360px;
+        width: 340px;
         max-width: 92vw;
-        background: #131318;
-        color: #f4f4f6;
-        border-left: 1px solid rgba(var(--dzrpc-accent-rgb), 0.32);
-        box-shadow: -12px 0 40px rgba(0, 0, 0, 0.65);
+        background: #121216;
+        color: #ffffff;
+        border-left: 1px solid rgba(255, 255, 255, 0.08);
         z-index: 99999;
         transform: translateX(100%);
-        transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        font-family: "Deezer", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         display: flex;
         flex-direction: column;
       }
@@ -218,158 +234,150 @@
         transform: translateX(0);
       }
 
+      .dzrpc-accent-bar {
+        height: 2px;
+        width: 100%;
+        background: linear-gradient(90deg, var(--dzrpc-accent), rgba(var(--dzrpc-secondary-rgb), 0.6));
+        transition: background 0.6s ease;
+      }
+
       .dzrpc-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 18px 20px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        padding: 20px 24px 16px;
       }
       .dzrpc-header h2 {
         margin: 0;
-        font-size: 16px;
-        font-weight: 700;
-        letter-spacing: -0.01em;
-      }
-      .dzrpc-badge {
-        font-size: 11px;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: rgba(var(--dzrpc-accent-rgb), 0.2);
-        color: #fff;
-        border: 1px solid rgba(var(--dzrpc-accent-rgb), 0.45);
-        margin-left: 8px;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: #ffffff;
       }
       .dzrpc-close {
-        width: 36px;
-        height: 36px;
-        border-radius: 8px;
+        width: 34px;
+        height: 34px;
+        border-radius: 9999px;
         border: none;
         background: transparent;
-        color: #c8c8d4;
-        font-size: 20px;
+        color: #a2a2ad;
+        font-size: 22px;
+        line-height: 1;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        transition: background 0.15s ease, color 0.15s ease;
       }
       .dzrpc-close:hover {
-        background: rgba(255, 255, 255, 0.08);
-        color: #fff;
+        background: rgba(255, 255, 255, 0.09);
+        color: #ffffff;
       }
 
       .dzrpc-body {
-        padding: 18px 20px;
+        padding: 4px 24px 24px;
         overflow-y: auto;
         flex: 1;
         display: flex;
         flex-direction: column;
-        gap: 20px;
       }
 
-      .dzrpc-section {
-        background: rgba(255, 255, 255, 0.035);
-        border: 1px solid rgba(255, 255, 255, 0.07);
-        border-radius: 12px;
-        padding: 14px 16px;
+      .dzrpc-group {
+        padding: 18px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 14px;
       }
-      .dzrpc-section-title {
-        font-size: 12px;
+      .dzrpc-group:first-child {
+        border-top: none;
+        padding-top: 8px;
+      }
+      .dzrpc-group-title {
+        font-size: 13px;
         font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #b0b0c0;
+        color: #a2a2ad;
         margin: 0;
       }
 
-      .dzrpc-swatches {
+      .dzrpc-pills {
         display: flex;
-        gap: 10px;
+        gap: 8px;
       }
-      .dzrpc-swatch {
+      .dzrpc-pills button {
         flex: 1;
-        border-radius: 8px;
-        padding: 8px;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      .dzrpc-swatch-dot {
-        height: 22px;
-        border-radius: 6px;
-        transition: background-color 0.5s ease;
-      }
-      .dzrpc-swatch-label {
-        font-size: 11px;
-        color: #c8c8d4;
-      }
-
-      .dzrpc-seg {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 6px;
-        background: rgba(0, 0, 0, 0.35);
-        padding: 4px;
-        border-radius: 10px;
-      }
-      .dzrpc-seg button {
-        padding: 9px 6px;
-        border: none;
-        border-radius: 7px;
+        padding: 8px 10px;
+        border-radius: 9999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
         background: transparent;
-        color: #c8c8d4;
+        color: #d1d1db;
         font-size: 13px;
         font-weight: 600;
         cursor: pointer;
-        transition: background 0.2s ease, color 0.2s ease;
+        transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
       }
-      .dzrpc-seg button.active {
-        background: var(--dzrpc-accent);
+      .dzrpc-pills button:hover {
+        border-color: rgba(255, 255, 255, 0.32);
         color: #ffffff;
-        box-shadow: 0 2px 10px rgba(var(--dzrpc-accent-rgb), 0.35);
+      }
+      .dzrpc-pills button.active {
+        background: var(--dzrpc-accent);
+        border-color: var(--dzrpc-accent);
+        color: #ffffff;
       }
 
       .dzrpc-row {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 16px;
       }
       .dzrpc-row label {
-        font-size: 13px;
-        color: #e6e6ee;
+        font-size: 14px;
+        font-weight: 500;
+        color: #f0f0f5;
         cursor: pointer;
+      }
+      .dzrpc-val {
+        font-size: 13px;
+        color: #a2a2ad;
+        font-variant-numeric: tabular-nums;
       }
       .dzrpc-range {
         width: 100%;
+        height: 4px;
         accent-color: var(--dzrpc-accent);
         cursor: pointer;
       }
+      .dzrpc-range:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+      }
       .dzrpc-select {
         width: 100%;
-        padding: 9px 10px;
-        border-radius: 8px;
-        background: #1c1c24;
-        color: #f4f4f6;
-        border: 1px solid rgba(255, 255, 255, 0.14);
+        padding: 10px 14px;
+        border-radius: 9999px;
+        background: #1e1e24;
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        outline: none;
+      }
+      .dzrpc-select:focus {
+        border-color: var(--dzrpc-accent);
       }
       .dzrpc-toggle {
-        width: 42px;
-        height: 24px;
+        width: 40px;
+        height: 22px;
         appearance: none;
         -webkit-appearance: none;
-        background: #2e2e3a;
-        border-radius: 999px;
+        background: #32323c;
+        border-radius: 9999px;
         position: relative;
         cursor: pointer;
-        transition: background 0.2s ease;
+        transition: background 0.18s ease;
         flex-shrink: 0;
       }
       .dzrpc-toggle::after {
@@ -377,11 +385,11 @@
         position: absolute;
         top: 3px;
         left: 3px;
-        width: 18px;
-        height: 18px;
+        width: 16px;
+        height: 16px;
         border-radius: 50%;
-        background: #fff;
-        transition: transform 0.2s ease;
+        background: #ffffff;
+        transition: transform 0.18s ease;
       }
       .dzrpc-toggle:checked {
         background: var(--dzrpc-accent);
@@ -389,14 +397,161 @@
       .dzrpc-toggle:checked::after {
         transform: translateX(18px);
       }
-      .dzrpc-hint {
+      .dzrpc-footer {
+        padding: 14px 24px;
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
         font-size: 12px;
-        color: #9e9eb0;
-        margin: 0;
-        line-height: 1.45;
+        color: #72727e;
+        display: flex;
+        justify-content: space-between;
       }
     `;
     (document.head || document.documentElement).appendChild(style);
+  }
+
+  // =========================================================================
+  // 2b. Automatic Deezer Purple Token Scanner & Full-App Recolor Engine
+  // =========================================================================
+  // Discovers all Deezer CSS custom properties (Tempo / Chakra UI) that resolve
+  // to Deezer's purple hue (#A238FF family) and dynamically rebinds them to the
+  // current album palette — restoring originals cleanly when theme is "off".
+  const discoveredPurpleVars = new Map(); // varName -> { lum, alpha }
+  let lastScannedSheetCount = 0;
+
+  function parseCssColor(str) {
+    if (!str) return null;
+    str = str.trim();
+    let m = str.match(/^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i);
+    if (m) {
+      let hex = m[1];
+      if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
+      return { r, g, b, a };
+    }
+    m = str.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i);
+    if (m) {
+      let a = 1;
+      if (m[4] !== undefined) {
+        a = m[4].endsWith('%') ? parseFloat(m[4]) / 100 : parseFloat(m[4]);
+      }
+      return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a };
+    }
+    return null;
+  }
+
+  function rgbToHslJs(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    if (max === min) return [0, 0, l];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h = max === r ? (g - b) / d + (g < b ? 6 : 0)
+          : max === g ? (b - r) / d + 2
+          : (r - g) / d + 4;
+    return [h * 60, s, l];
+  }
+
+  function hslToRgbaCss(hDeg, s, l, a) {
+    const h = ((hDeg % 360) + 360) % 360 / 360;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+    const p = 2 * l - q;
+    const hue2rgb = (t) => {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    };
+    const r = Math.round(hue2rgb(h + 1 / 3) * 255);
+    const g = Math.round(hue2rgb(h) * 255);
+    const b = Math.round(hue2rgb(h - 1 / 3) * 255);
+    return a < 0.999 ? `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})` : `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function isDeezerPurple(c) {
+    if (!c || c.a <= 0.02) return false;
+    const [h, s, l] = rgbToHslJs(c.r, c.g, c.b);
+    // Deezer brand purple sits around 262-290 deg, high saturation
+    return h >= 252 && h <= 302 && s >= 0.38 && l >= 0.14 && l <= 0.88;
+  }
+
+  function scanDeezerPurpleTokens() {
+    const seenNames = new Set();
+    const collectFromRules = (rules) => {
+      if (!rules) return;
+      for (let i = 0; i < rules.length; i++) {
+        const rule = rules[i];
+        if (rule.style) {
+          for (let j = 0; j < rule.style.length; j++) {
+            const prop = rule.style[j];
+            if (prop.startsWith('--') && !prop.startsWith('--dzrpc-')) {
+              seenNames.add(prop);
+            }
+          }
+        }
+        if (rule.cssRules) collectFromRules(rule.cssRules);
+      }
+    };
+
+    for (let i = 0; i < document.styleSheets.length; i++) {
+      try {
+        collectFromRules(document.styleSheets[i].cssRules);
+      } catch (_) {}
+    }
+
+    const targets = [document.documentElement, document.body].filter(Boolean);
+    const themeHost = document.querySelector('[data-theme], #dzr-app');
+    if (themeHost) targets.push(themeHost);
+
+    for (const el of targets) {
+      const cs = getComputedStyle(el);
+      seenNames.forEach((name) => {
+        if (discoveredPurpleVars.has(name)) return;
+        const val = cs.getPropertyValue(name);
+        const parsed = parseCssColor(val);
+        if (isDeezerPurple(parsed)) {
+          const [, , lum] = rgbToHslJs(parsed.r, parsed.g, parsed.b);
+          discoveredPurpleVars.set(name, { lum, alpha: parsed.a });
+        }
+      });
+    }
+
+    lastScannedSheetCount = document.styleSheets.length;
+  }
+
+  function applyPurpleTokenOverrides(mode) {
+    if (document.styleSheets.length !== lastScannedSheetCount) {
+      scanDeezerPurpleTokens();
+    }
+
+    let styleEl = document.getElementById('dzrpc-token-overrides');
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = 'dzrpc-token-overrides';
+      (document.head || document.documentElement).appendChild(styleEl);
+    }
+
+    if (mode === 'off' || discoveredPurpleVars.size === 0) {
+      styleEl.textContent = '';
+      return;
+    }
+
+    const [ar, ag, ab] = currentPalette.accentRgb || [162, 56, 255];
+    const [h, s] = rgbToHslJs(ar, ag, ab);
+    const lines = [];
+    discoveredPurpleVars.forEach(({ lum, alpha }, varName) => {
+      // Preserve each token's original brightness/alpha (hover, pressed, subtle bg, text)
+      const mapped = hslToRgbaCss(h, Math.max(0.45, Math.min(0.92, s)), lum, alpha);
+      lines.push(`  ${varName}: ${mapped} !important;`);
+    });
+
+    // Apply on :root, body, [data-theme], and #dzr-app so scoped Chakra/Tempo theme containers inherit it everywhere
+    styleEl.textContent = `:root, body, [data-theme], #dzr-app {\n${lines.join('\n')}\n}`;
   }
 
   function applyThemeToDom() {
@@ -411,6 +566,8 @@
     root.style.setProperty('--dzrpc-ambient-rgb', (currentPalette.ambientRgb || [45, 22, 74]).join(', '));
     root.style.setProperty('--dzrpc-secondary-rgb', (currentPalette.secondaryRgb || [94, 43, 140]).join(', '));
     root.style.setProperty('--dzrpc-intensity', intensity.toFixed(2));
+
+    applyPurpleTokenOverrides(mode);
 
     if (!document.getElementById('dzrpc-ambient-overlay') && document.body) {
       const overlay = document.createElement('div');
@@ -434,68 +591,54 @@
     drawer.setAttribute('role', 'dialog');
     drawer.setAttribute('aria-label', 'Paramètres Deezer Discord RPC');
     drawer.innerHTML = `
+      <div class="dzrpc-accent-bar"></div>
       <div class="dzrpc-header">
-        <div style="display:flex;align-items:center;">
-          <h2>Paramètres</h2>
-          <span class="dzrpc-badge">Rust v1.6</span>
-        </div>
-        <button class="dzrpc-close" id="dzrpc-close-btn" aria-label="Fermer les paramètres">&times;</button>
+        <h2>Paramètres</h2>
+        <button class="dzrpc-close" id="dzrpc-close-btn" aria-label="Fermer">&times;</button>
       </div>
       <div class="dzrpc-body">
-        <section class="dzrpc-section">
-          <h3 class="dzrpc-section-title">Thème dynamique (pochette)</h3>
-          <div class="dzrpc-seg" role="radiogroup" aria-label="Mode du thème dynamique">
+        <div class="dzrpc-group">
+          <p class="dzrpc-group-title">Thème dynamique</p>
+          <div class="dzrpc-pills" role="radiogroup" aria-label="Mode du thème dynamique">
             <button type="button" data-mode="off">Désactivé</button>
             <button type="button" data-mode="subtle">Subtil</button>
             <button type="button" data-mode="immersive">Immersif</button>
           </div>
           <div>
-            <div class="dzrpc-row" style="margin-bottom:6px;">
-              <label for="dzrpc-intensity-range">Intensité des couleurs</label>
-              <span id="dzrpc-intensity-val" style="font-size:12px;color:#c8c8d4;font-weight:600;">65%</span>
+            <div class="dzrpc-row" style="margin-bottom:8px;">
+              <label for="dzrpc-intensity-range">Intensité</label>
+              <span id="dzrpc-intensity-val" class="dzrpc-val">65%</span>
             </div>
             <input id="dzrpc-intensity-range" class="dzrpc-range" type="range" min="20" max="100" step="5" value="65" />
           </div>
-          <div class="dzrpc-swatches">
-            <div class="dzrpc-swatch">
-              <div class="dzrpc-swatch-dot" id="dzrpc-sw-accent"></div>
-              <span class="dzrpc-swatch-label" id="dzrpc-sw-accent-txt">Accent</span>
-            </div>
-            <div class="dzrpc-swatch">
-              <div class="dzrpc-swatch-dot" id="dzrpc-sw-ambient"></div>
-              <span class="dzrpc-swatch-label" id="dzrpc-sw-ambient-txt">Ambiant</span>
-            </div>
-            <div class="dzrpc-swatch">
-              <div class="dzrpc-swatch-dot" id="dzrpc-sw-secondary"></div>
-              <span class="dzrpc-swatch-label" id="dzrpc-sw-secondary-txt">Secondaire</span>
-            </div>
-          </div>
-          <p class="dzrpc-hint">Les couleurs s'adaptent automatiquement à la pochette du titre en cours.</p>
-        </section>
+        </div>
 
-        <section class="dzrpc-section">
-          <h3 class="dzrpc-section-title">Discord Rich Presence</h3>
-          <label for="dzrpc-status-select" style="font-size:13px;color:#e6e6ee;">Nom affiché dans le statut</label>
-          <select id="dzrpc-status-select" class="dzrpc-select">
+        <div class="dzrpc-group">
+          <p class="dzrpc-group-title">Statut Discord</p>
+          <select id="dzrpc-status-select" class="dzrpc-select" aria-label="Nom affiché dans Discord">
             <option value="app_name">Deezer</option>
             <option value="song_title">Titre du morceau</option>
             <option value="artists_song">Artistes</option>
             <option value="artists_and_title">Artistes - Titre</option>
             <option value="title_and_artists">Titre - Artistes</option>
           </select>
-        </section>
+        </div>
 
-        <section class="dzrpc-section">
-          <h3 class="dzrpc-section-title">Application</h3>
+        <div class="dzrpc-group">
+          <p class="dzrpc-group-title">Application</p>
           <div class="dzrpc-row">
-            <label for="dzrpc-autostart-chk">Lancer au démarrage de Windows</label>
+            <label for="dzrpc-autostart-chk">Lancer avec Windows</label>
             <input id="dzrpc-autostart-chk" class="dzrpc-toggle" type="checkbox" />
           </div>
           <div class="dzrpc-row">
-            <label for="dzrpc-closetray-chk">Quitter au lieu de réduire dans le Tray</label>
+            <label for="dzrpc-closetray-chk">Quitter à la fermeture</label>
             <input id="dzrpc-closetray-chk" class="dzrpc-toggle" type="checkbox" />
           </div>
-        </section>
+        </div>
+      </div>
+      <div class="dzrpc-footer">
+        <span>Deezer Discord RPC</span>
+        <span>v1.6.1</span>
       </div>
     `;
 
@@ -504,7 +647,7 @@
 
     drawer.querySelector('#dzrpc-close-btn').addEventListener('click', closeSettingsDrawer);
 
-    drawer.querySelectorAll('.dzrpc-seg button').forEach((btn) => {
+    drawer.querySelectorAll('.dzrpc-pills button').forEach((btn) => {
       btn.addEventListener('click', () => {
         const mode = btn.getAttribute('data-mode');
         currentConfig.dynamic_theme_mode = mode;
@@ -548,8 +691,9 @@
     const drawer = document.getElementById('dzrpc-drawer');
     if (!drawer) return;
 
-    drawer.querySelectorAll('.dzrpc-seg button').forEach((btn) => {
-      const active = btn.getAttribute('data-mode') === (currentConfig.dynamic_theme_mode || 'subtle');
+    const mode = currentConfig.dynamic_theme_mode || 'subtle';
+    drawer.querySelectorAll('.dzrpc-pills button').forEach((btn) => {
+      const active = btn.getAttribute('data-mode') === mode;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-checked', String(active));
     });
@@ -557,15 +701,11 @@
     const intensity = Number(currentConfig.theme_intensity || 65);
     const range = drawer.querySelector('#dzrpc-intensity-range');
     const valEl = drawer.querySelector('#dzrpc-intensity-val');
-    if (range) range.value = String(intensity);
+    if (range) {
+      range.value = String(intensity);
+      range.disabled = mode === 'off';
+    }
     if (valEl) valEl.textContent = `${intensity}%`;
-
-    const swA = drawer.querySelector('#dzrpc-sw-accent');
-    const swB = drawer.querySelector('#dzrpc-sw-ambient');
-    const swC = drawer.querySelector('#dzrpc-sw-secondary');
-    if (swA) swA.style.backgroundColor = currentPalette.accentHex || '#a238ff';
-    if (swB) swB.style.backgroundColor = currentPalette.ambientHex || '#2d164a';
-    if (swC) swC.style.backgroundColor = currentPalette.secondaryHex || '#5e2b8c';
 
     const statusSel = drawer.querySelector('#dzrpc-status-select');
     if (statusSel) statusSel.value = currentConfig.status_name || 'app_name';
